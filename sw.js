@@ -1,8 +1,8 @@
-var V='sidur-v1';
+var V='sidur-v2';
 var SHELL=['./','index.html','manifest.webmanifest','firebase-config.js','icon-192.png','icon-512.png'];
-var CDN=['https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'];
+var CDN=['https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){
- return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}).concat(CDN.map(function(u){return c.add(new Request(u,{mode:'no-cors'})).catch(function(){})})))}).then(function(){return self.skipWaiting()}))});
+ return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}).concat(CDN.map(function(u){return c.add(u).catch(function(){})})))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==V}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){var r=e.request;if(r.method!=='GET')return;var u=new URL(r.url);
  var ok=u.origin===location.origin||u.hostname==='www.gstatic.com';if(!ok)return;

@@ -11,9 +11,24 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="firebase-config.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+var app,db,auth;
+function colRef(path){return {doc:function(id){return docRef(path+'/'+id)},onSnapshot:function(cb,err){return onSnapshot(collection(db,path),cb,err)}}}
+function docRef(path){return {collection:function(x){return colRef(path+'/'+x)},set:function(d){return setDoc(doc(db,path),d)},delete:function(){return deleteDoc(doc(db,path))},onSnapshot:function(cb,err){return onSnapshot(doc(db,path),function(s){cb({exists:s.exists(),data:function(){return s.data()}})},err)}}}
+window.firebase={
+ initializeApp:function(cfg){app=initializeApp(cfg);auth=getAuth(app);
+  var o={};try{o.localCache=persistentLocalCache({tabManager:persistentMultipleTabManager()})}catch(e){}
+  db=initializeFirestore(app,o,(cfg&&cfg.databaseId)||'default');return app},
+ firestore:function(){return {collection:colRef,enablePersistence:function(){return Promise.resolve()}}},
+ auth:function(){return {onAuthStateChanged:function(cb){return onAuthStateChanged(auth,cb)},signInWithEmailAndPassword:function(e,p){return signInWithEmailAndPassword(auth,e,p)},createUserWithEmailAndPassword:function(e,p){return createUserWithEmailAndPassword(auth,e,p)},signOut:function(){return signOut(auth)}}}
+};
+window.dispatchEvent(new Event('fbready'));
+</script>
+<script>window.addEventListener('load',function(){setTimeout(function(){if(!window.firebase){window.__fbFail=1;window.dispatchEvent(new Event('fbready'))}},6000)})</script>
+
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7480;--bd:#dde1e6;--ac:#7b1fa2;--ac2:#fff;--dg:#c0392b;--sel:#f3e8f8}
 @media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2328;--tx:#eceff2;--mu:#9aa4af;--bd:#333b43;--ac:#c77ee6;--ac2:#1a0a22;--dg:#ef6b5b;--sel:#2a2132}}
@@ -592,23 +607,27 @@ function doRestore(){var v=$('bk').value.trim();if(!v){toast('הדבק קודם 
 var FBA=null,FDB=null,FUID='',pushed={},unsubP=null,unsubM=null,pendingRemote={},syncT=null,metaPushed=0,tombPushed='',metaReady=false;
 try{pushed=JSON.parse(localStorage.getItem('sidur_pushed')||'{}')}catch(e){}
 function savePushed(){try{localStorage.setItem('sidur_pushed',JSON.stringify(pushed))}catch(e){}}
+var curMail='',lastOk='';
 function syncStatus(t){var e=$('syncSt');if(e)e.textContent=t}
 function syncUi(){var on=!!FUID;$('syncForm').classList.toggle('hide',on);$('syncOut').classList.toggle('hide',!on)}
 function syncInit(){
- if(!window.firebase||!window.FB_CONFIG||!FB_CONFIG.apiKey||/YOUR_/.test(FB_CONFIG.apiKey)){syncStatus('הסנכרון עדיין לא הוגדר. האפליקציה עובדת במכשיר הזה בלבד.');$('syncForm').classList.add('hide');return}
+ if(!window.firebase&&!window.__fbFail){syncStatus('טוען סנכרון…');window.addEventListener('fbready',syncInit,{once:true});return}
+ if(!window.firebase){syncStatus('שירות הסנכרון לא נטען. בדוק חיבור לאינטרנט ופתח מחדש.');$('syncForm').classList.add('hide');return}
+ if(!window.FB_CONFIG||!FB_CONFIG.apiKey||/YOUR_/.test(FB_CONFIG.apiKey)){syncStatus('הסנכרון עדיין לא הוגדר. האפליקציה עובדת במכשיר הזה בלבד.');$('syncForm').classList.add('hide');return}
  try{FBA=firebase.initializeApp(FB_CONFIG);FDB=firebase.firestore();
   try{FDB.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
   firebase.auth().onAuthStateChanged(function(u){FUID=u?u.uid:'';syncUi();
-   if(u){syncStatus('מחובר: '+u.email);startListen()}else{stopListen();syncStatus('לא מחובר. התחבר כדי לסנכרן בין מכשירים.')}})}
+   if(u){curMail=u.email;syncStatus('מחובר: '+u.email);startListen()}else{stopListen();syncStatus('לא מחובר. התחבר כדי לסנכרן בין מכשירים.')}})}
  catch(e){syncStatus('שגיאת סנכרון: '+(e&&e.message||e))}}
 function authErr(e){var c=(e&&e.code)||'';return c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/user-not-found'?'אימייל או סיסמה שגויים':c==='auth/email-already-in-use'?'האימייל כבר רשום, לחץ התחבר':c==='auth/weak-password'?'סיסמה קצרה מדי':c==='auth/network-request-failed'?'אין חיבור לאינטרנט':c==='auth/invalid-email'?'אימייל לא תקין':(e&&e.message)||'שגיאה'}
 function syncLogin(){if(!FBA){toast('הסנכרון לא הוגדר');return}firebase.auth().signInWithEmailAndPassword($('sy_mail').value.trim(),$('sy_pw').value).then(function(){toast('מחובר')}).catch(function(e){toast(authErr(e))})}
 function syncSignup(){if(!FBA){toast('הסנכרון לא הוגדר');return}firebase.auth().createUserWithEmailAndPassword($('sy_mail').value.trim(),$('sy_pw').value).then(function(){toast('החשבון נוצר')}).catch(function(e){toast(authErr(e))})}
 function syncLogout(){if(FBA)firebase.auth().signOut()}
+function okSync(){var d=new Date();lastOk=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);syncStatus('מחובר: '+curMail+' · סונכרן '+lastOk)}
 function syncNow(){pushAll(true);toast('מסנכרן…')}
 function uref(){return FDB.collection('users').doc(FUID)}
 function startListen(){stopListen();
- unsubP=uref().collection('pages').onSnapshot(function(sn){var ch=false;sn.docChanges().forEach(function(c){if(c.type==='removed')return;var d=c.doc.data();if(d&&d.json){if(mergePage(c.doc.id,d))ch=true}});if(ch)afterRemote();pushAll()},function(e){syncStatus('שגיאת סנכרון: '+e.code)});
+ unsubP=uref().collection('pages').onSnapshot(function(sn){var ch=false;sn.docChanges().forEach(function(c){if(c.type==='removed')return;var d=c.doc.data();if(d&&d.json){if(mergePage(c.doc.id,d))ch=true}});if(ch)afterRemote();pushAll()},function(e){syncStatus('שגיאת סנכרון: '+((e&&e.code)||e))});
  unsubM=uref().collection('meta').doc('main').onSnapshot(function(d){if(d.exists){if(mergeMeta(d.data()))afterRemote()}metaReady=true;pushAll()},function(e){})}
 function stopListen(){metaReady=false;if(unsubP)unsubP();if(unsubM)unsubM();unsubP=unsubM=null}
 function typingNow(){return document.body.classList.contains('typing')}
@@ -629,10 +648,10 @@ function afterRemote(){save(true);savePushed();if(!$('vPage').classList.contains
 setInterval(function(){if(typingNow()||!FUID)return;var ids=Object.keys(pendingRemote);if(!ids.length)return;var ch=false;ids.forEach(function(id){var d=pendingRemote[id];delete pendingRemote[id];if(mergePage(id,d))ch=true});if(ch)afterRemote()},2500);
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(function(){pushAll()},1500)}
 function pushAll(force){if(!FDB||!FUID)return;
- S.pages.forEach(function(p){if(force||(pushed[p.id]||0)<p.updated){pushed[p.id]=p.updated;uref().collection('pages').doc(p.id).set({json:JSON.stringify(p),updated:p.updated}).catch(function(){pushed[p.id]=0})}});
+ S.pages.forEach(function(p){if(force||(pushed[p.id]||0)<p.updated){pushed[p.id]=p.updated;uref().collection('pages').doc(p.id).set({json:JSON.stringify(p),updated:p.updated}).then(okSync).catch(function(e){pushed[p.id]=0;syncStatus('שגיאת שמירה: '+((e&&e.code)||e))})}});
  Object.keys(S.tomb).forEach(function(id){if(pushed['t'+id])return;pushed['t'+id]=1;uref().collection('pages').doc(id).delete().catch(function(){})});
  var tj=JSON.stringify(S.tomb);
- if(metaReady&&(force||S.cupd>metaPushed||tj!==tombPushed)){metaPushed=S.cupd;tombPushed=tj;uref().collection('meta').doc('main').set({contacts:JSON.stringify(S.contacts),learn:JSON.stringify(S.learn),cupd:S.cupd,tomb:tj}).catch(function(){metaPushed=0;tombPushed=''})}
+ if(metaReady&&(force||S.cupd>metaPushed||tj!==tombPushed)){metaPushed=S.cupd;tombPushed=tj;uref().collection('meta').doc('main').set({contacts:JSON.stringify(S.contacts),learn:JSON.stringify(S.learn),cupd:S.cupd,tomb:tj}).then(okSync).catch(function(e){metaPushed=0;tombPushed='';syncStatus('שגיאת שמירה: '+((e&&e.code)||e))})}
  savePushed()}
 window.addEventListener('online',function(){pushAll()});
 
