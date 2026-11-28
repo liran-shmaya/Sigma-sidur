@@ -85,7 +85,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .seg{display:flex;background:var(--card);border:1px solid var(--bd);border-radius:24px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;padding:10px;border:0;border-radius:20px;background:transparent;color:var(--mu);font:inherit;font-size:15px}
 .seg button.on{background:var(--ac);color:var(--ac2);font-weight:600}
-#grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+#grid{display:grid;grid-template-columns:1fr;gap:10px;align-items:start}
 .pcard{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;width:auto;margin-bottom:0;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .pt{font-weight:700;font-size:16px;margin-bottom:6px}
 .mi{display:flex;gap:6px;align-items:flex-start;font-size:14px;margin:4px 0}
@@ -181,7 +181,7 @@ details summary{cursor:pointer;color:var(--mu);font-size:13px;margin-top:6px}
 <div id="vPage" class="hide">
 <div class="ph">
 <button class="icb" onclick="closePage()" aria-label="חזרה">→</button>
-<input id="ptitle" oninput="setTitle(this.value)" placeholder="שם העמוד">
+<input id="ptitle" oninput="setTitle(this.value)" placeholder="כותרת, למשל: יום שלישי 1.12">
 <button class="icb" onclick="toggleMenu()" aria-label="תפריט">⋮</button>
 </div>
 <div class="meta"><span id="pmeta"></span><button class="chipb" id="pendBtn" onclick="togPend()">ממתינים בלבד</button><button class="chipb on" onclick="openBulk()">➤ שליחה לכל הנהגים</button><button class="chipb" onclick="sharePdf()">📄 PDF</button></div>
@@ -235,7 +235,7 @@ details summary{cursor:pointer;color:var(--mu);font-size:13px;margin-top:6px}
 <div id="toast"></div>
 
 <script>
-var S={contacts:[],pages:[],learn:{names:[],places:[]},cur:'',sel:'',tab:'pages',q:'',editNick:'',tomb:{},cupd:0};
+var S={contacts:[],pages:[],learn:{names:[],places:[]},cur:'',sel:'',tab:'pages',q:'',editNick:'',tomb:{},ctomb:{},cupd:0};
 var LEX=null;
 var lastRange=null,lastEl=null;
 function $(i){return document.getElementById(i)}
@@ -268,12 +268,16 @@ function sanit(h){try{var d=new DOMParser().parseFromString('<body>'+String(h||'
 function plain(h){var d=document.createElement('div');d.innerHTML=String(h||'').replace(/<br\s*\/?>/gi,' ');return(d.textContent||'').replace(/ /g,' ').replace(/\s+/g,' ').trim()}
 
 /* ===== שמירה וטעינה ===== */
-function save(nopush){LEX=null;var cj=JSON.stringify(S.contacts)+JSON.stringify(S.learn);if(cj!==S._cj){S._cj=cj;if(!nopush)S.cupd=Date.now()}
- try{localStorage.setItem('sidur_v3',JSON.stringify({contacts:S.contacts,pages:S.pages,learn:S.learn,tomb:S.tomb,cupd:S.cupd}))}catch(e){}
+function cfp(c){var o={};Object.keys(c).sort().forEach(function(k){if(k!=='u')o[k]=c[k]});return JSON.stringify(o)}
+function stampContacts(nostamp){S._cf=S._cf||{};var seen={},now=Date.now();
+ S.contacts.forEach(function(c){seen[c.id]=1;var f=cfp(c);if(S._cf[c.id]!==f){if(!nostamp)c.u=now;S._cf[c.id]=f}});
+ Object.keys(S._cf).forEach(function(id){if(!seen[id]){if(!nostamp)S.ctomb[id]=now;delete S._cf[id]}})}
+function save(nopush){LEX=null;if(!nopush)stampContacts(false);var cj=JSON.stringify(S.contacts)+JSON.stringify(S.learn);if(cj!==S._cj){S._cj=cj;if(!nopush)S.cupd=Date.now()}
+ try{localStorage.setItem('sidur_v3',JSON.stringify({contacts:S.contacts,pages:S.pages,learn:S.learn,tomb:S.tomb,ctomb:S.ctomb,cupd:S.cupd}))}catch(e){}
  if(!nopush&&window.syncSoon)syncSoon()}
 function mkItem(html){return{id:uid(),html:html||'',done:false}}
 function load(){var ok=false;
- try{var r=localStorage.getItem('sidur_v3');if(r){var x=JSON.parse(r);if(x&&Array.isArray(x.pages)){S.contacts=x.contacts||[];S.pages=x.pages;S.learn=x.learn||{names:[],places:[]};S.tomb=x.tomb||{};S.cupd=x.cupd||0;ok=true}}}catch(e){}
+ try{var r=localStorage.getItem('sidur_v3');if(r){var x=JSON.parse(r);if(x&&Array.isArray(x.pages)){S.contacts=x.contacts||[];S.pages=x.pages;S.learn=x.learn||{names:[],places:[]};S.tomb=x.tomb||{};S.ctomb=x.ctomb||{};S.cupd=x.cupd||0;ok=true}}}catch(e){}
  if(!ok){try{var r2=localStorage.getItem('sidur_v2');if(r2){var y=JSON.parse(r2);S.contacts=y.contacts||[];
   (y.days||[]).forEach(function(d){var items=String(d.text||'').split('\n').map(function(l){return l.replace(/^\s*\d+[.)]\s*/,'').trim()}).filter(Boolean).map(function(t){var it=mkItem(esc(t));it.done=!!(d.sent&&d.sent[t]);if(it.done)it.sentText=t;return it});
    if(items.length)S.pages.push({id:d.id||uid(),title:d.label||'',created:Date.now(),updated:Date.now(),prefix:d.prefix||'',items:items})})}}catch(e){}}
@@ -374,7 +378,7 @@ function show(v){$('vList').classList.toggle('hide',v!=='list');$('vPage').class
 function setTab(t){S.tab=t;$('sgP').classList.toggle('on',t==='pages');$('sgC').classList.toggle('on',t==='contacts');$('tabPages').classList.toggle('hide',t!=='pages');$('tabContacts').classList.toggle('hide',t!=='contacts');$('fab').classList.toggle('hide',t!=='pages');if(t==='contacts')renderContacts();else renderList()}
 function curPage(){return S.pages.filter(function(p){return p.id===S.cur})[0]}
 function touch(pg){pg.updated=Date.now();save()}
-function pgDate(p){var m=String(p.title||'').match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/),c=+p.created||Date.now();if(!m)return c;
+function pgDate(p){var m=String(p.title||'').match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/),c=+p.created||Date.now();if(!m)return 9e15;
  var cd=new Date(c),y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):cd.getFullYear(),d=new Date(y,+m[2]-1,+m[1],12);
  if(!m[3]){var df=d-cd;if(df>200*864e5)d.setFullYear(y-1);else if(df<-200*864e5)d.setFullYear(y+1)}return +d}
 function dlg(msg,btns){var b=$('dlg');b.innerHTML='<div class="dbox"><div class="dm"></div></div>';b.firstChild.firstChild.textContent=msg;
@@ -403,7 +407,7 @@ function renderList(){var q=(S.q||'').trim();
  g.addEventListener('click',function(e){var c=e.target.closest('.pcard');if(!c)return;if(Date.now()-fired<900){e.preventDefault();return}openPage(c.getAttribute('data-p'))})})();
 function fabClick(){if($('vPage').classList.contains('hide'))newPage();else addEnd()}
 function togPend(){var on=!$('items').classList.contains('pend');$('items').classList.toggle('pend',on);$('pendBtn').classList.toggle('on',on)}
-function newPage(){var pg={id:uid(),title:dayTitle(tomorrow()),created:Date.now(),updated:Date.now(),prefix:'',items:[mkItem('')]};S.pages.unshift(pg);save();openPage(pg.id)}
+function newPage(){var pg={id:uid(),title:'',created:Date.now(),updated:Date.now(),prefix:'',items:[mkItem('')]};S.pages.unshift(pg);save();openPage(pg.id)}
 function openPage(id){S.cur=id;S.sel='';var pg=curPage();if(!pg)return;var lastI=pg.items[pg.items.length-1];if(!lastI||plain(lastI.html))pg.items.push(mkItem(''));
  $('items').classList.remove('pend');$('pendBtn').classList.remove('on');
  $('ptitle').value=pg.title;$('menu').classList.add('hide');$('pop').classList.add('hide');
@@ -777,7 +781,7 @@ function authErr(e){var c=(e&&e.code)||'';return c==='auth/wrong-password'||c===
 function syncLogin(){if(!FBA){toast('הסנכרון לא הוגדר');return}firebase.auth().signInWithEmailAndPassword($('sy_mail').value.trim(),$('sy_pw').value).then(function(){toast('מחובר')}).catch(function(e){toast(authErr(e))})}
 function syncSignup(){if(!FBA){toast('הסנכרון לא הוגדר');return}firebase.auth().createUserWithEmailAndPassword($('sy_mail').value.trim(),$('sy_pw').value).then(function(){toast('החשבון נוצר')}).catch(function(e){toast(authErr(e))})}
 function syncLogout(){if(FBA)firebase.auth().signOut()}
-function okSync(){var d=new Date();lastOk=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);syncStatus('מחובר: '+curMail+' · סונכרן '+lastOk)}
+function okSync(){var d=new Date();lastOk=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);syncStatus('מחובר: '+curMail+' · סונכרן '+lastOk+' · אנשי קשר '+S.contacts.length+' · נהגים '+S.contacts.filter(function(c){return c.driver}).length)}
 function syncNow(){pushAll(true);toast('מסנכרן…')}
 function uref(){return FDB.collection('users').doc(FUID)}
 function startListen(){stopListen();
@@ -793,10 +797,36 @@ function mergePage(id,d){var tb=S.tomb[id];if(tb&&tb>=d.updated)return false;
  if(!Array.isArray(pg.items))pg.items=[];pg.items.forEach(function(i){i.html=sanit(i.html)});
  if(loc){S.pages[S.pages.indexOf(loc)]=pg}else S.pages.push(pg);
  pushed[id]=pg.updated;if(tb)delete S.tomb[id];return true}
+function sortObj(o){var r={};Object.keys(o||{}).sort().forEach(function(k){r[k]=o[k]});return r}
+function canonC(list){return JSON.stringify(list.slice().sort(function(a,b){return a.id<b.id?-1:1}).map(function(c){return sortObj(c)}))}
+function digits(p){return String(p||'').replace(/\D/g,'')}
+function mergeContacts(L,R,lt,rt){var tomb={};Object.keys(lt||{}).forEach(function(k){tomb[k]=lt[k]});Object.keys(rt||{}).forEach(function(k){if(!tomb[k]||tomb[k]<rt[k])tomb[k]=rt[k]});
+ var rm={};R.forEach(function(c){rm[c.id]=c});var out=[],seen={};
+ L.forEach(function(l){seen[l.id]=1;var r=rm[l.id],c;
+  if(!r)c=l;else if((l.u||0)>(r.u||0))c=l;else if((l.u||0)<(r.u||0))c=r;
+  else{c=Object.assign({},r,l);c.driver=!!(l.driver||r.driver);c.nick=l.nick||r.nick||'';if(l.u||r.u)c.u=l.u||r.u}
+  out.push(c)});
+ R.forEach(function(r){if(!seen[r.id])out.push(r)});
+ out=out.filter(function(c){var t=tomb[c.id];return !(t&&t>=(c.u||0)&&t>0&&(c.u||0)<=t)});
+ var byK={},res=[];
+ out.forEach(function(c){var d=digits(c.phone),k=d.length>=7?d.slice(-9)+'|'+String(c.name||'').trim():'';
+  if(k&&byK[k]){var o=byK[k];o.driver=!!(o.driver||c.driver);o.nick=o.nick||c.nick||'';if((c.u||0)>(o.u||0)){o.name=c.name;o.phone=c.phone}tomb[c.id]=Date.now()}
+  else{if(k)byK[k]=c;res.push(c)}});
+ return{list:res,tomb:tomb}}
 function mergeMeta(m){var ch=false;
  try{var t=JSON.parse(m.tomb||'{}');Object.keys(t).forEach(function(id){if(!S.tomb[id]||S.tomb[id]<t[id])S.tomb[id]=t[id];
   var lp=S.pages.filter(function(p){return p.id===id})[0];if(lp&&lp.updated<=t[id]){S.pages=S.pages.filter(function(p){return p.id!==id});if(S.cur===id)S.cur='';ch=true}})}catch(e){}
- if((m.cupd||0)>S.cupd){try{S.contacts=JSON.parse(m.contacts||'[]');S.learn=JSON.parse(m.learn||'{"names":[],"places":[]}');S.cupd=m.cupd;S._cj=JSON.stringify(S.contacts)+JSON.stringify(S.learn);S.contacts.forEach(function(c){c.name=decQP(c.name)});ch=true}catch(e){}}
+ try{var rc=JSON.parse(m.contacts||'[]'),rt=JSON.parse(m.ctomb||'{}'),rl=JSON.parse(m.learn||'{"names":[],"places":[]}');
+  rc.forEach(function(c){c.name=decQP(c.name)});
+  var before=canonC(S.contacts)+JSON.stringify(S.ctomb)+JSON.stringify(S.learn);
+  var res=mergeContacts(S.contacts,rc,S.ctomb,rt);
+  S.contacts=res.list;S.ctomb=res.tomb;
+  ['names','places'].forEach(function(k){var a=(S.learn[k]||[]).slice();(rl[k]||[]).forEach(function(w){if(a.indexOf(w)<0)a.push(w)});S.learn[k]=a});
+  var after=canonC(S.contacts)+JSON.stringify(S.ctomb)+JSON.stringify(S.learn);
+  if(after!==before){ch=true;stampContacts(true);S._cj=JSON.stringify(S.contacts)+JSON.stringify(S.learn)}
+  var remoteSig=canonC(rc)+JSON.stringify(rt)+JSON.stringify(rl);
+  if(canonC(S.contacts)+JSON.stringify(S.ctomb)+JSON.stringify(S.learn)!==remoteSig&&canonC(S.contacts)+JSON.stringify(sortObj(S.ctomb))+JSON.stringify(S.learn)!==canonC(rc)+JSON.stringify(sortObj(rt))+JSON.stringify(rl)){S.cupd=Date.now()}
+ }catch(e){}
  return ch}
 function afterRemote(){save(true);savePushed();if(!$('vPage').classList.contains('hide')&&S.cur){if(!curPage()){renderList();show('list')}else if(!typingNow())openPage(S.cur)}else{renderList()}renderContacts()}
 setInterval(function(){if(typingNow()||!FUID)return;var ids=Object.keys(pendingRemote);if(!ids.length)return;var ch=false;ids.forEach(function(id){var d=pendingRemote[id];delete pendingRemote[id];if(mergePage(id,d))ch=true});if(ch)afterRemote()},2500);
@@ -805,11 +835,11 @@ function pushAll(force){if(!FDB||!FUID)return;
  S.pages.forEach(function(p){if((force||(pushed[p.id]||0)<p.updated)&&pend[p.id]!==p.updated){var u0=p.updated;pend[p.id]=u0;uref().collection('pages').doc(p.id).set({json:JSON.stringify(p),updated:u0}).then(function(){pushed[p.id]=Math.max(pushed[p.id]||0,u0);if(pend[p.id]===u0)delete pend[p.id];savePushed();okSync()}).catch(function(e){delete pend[p.id];syncStatus('שגיאת שמירה: '+((e&&e.code)||e))})}});
  Object.keys(S.tomb).forEach(function(id){if(pushed['t'+id])return;pushed['t'+id]=1;uref().collection('pages').doc(id).delete().catch(function(){})});
  var tj=JSON.stringify(S.tomb);
- if(metaReady&&(force||S.cupd>metaPushed||tj!==tombPushed)&&(S.cupd>0||Object.keys(S.tomb).length)){metaPushed=S.cupd;tombPushed=tj;var md=S.cupd>0?{contacts:JSON.stringify(S.contacts),learn:JSON.stringify(S.learn),cupd:S.cupd,tomb:tj}:{tomb:tj};uref().collection('meta').doc('main').set(md,{merge:true}).then(okSync).catch(function(e){metaPushed=0;tombPushed='';syncStatus('שגיאת שמירה: '+((e&&e.code)||e))})}
+ if(metaReady&&(force||S.cupd>metaPushed||tj!==tombPushed)&&(S.cupd>0||Object.keys(S.tomb).length)){metaPushed=S.cupd;tombPushed=tj;var md=S.cupd>0?{contacts:JSON.stringify(S.contacts),ctomb:JSON.stringify(S.ctomb),learn:JSON.stringify(S.learn),cupd:S.cupd,tomb:tj}:{tomb:tj};uref().collection('meta').doc('main').set(md,{merge:true}).then(okSync).catch(function(e){metaPushed=0;tombPushed='';syncStatus('שגיאת שמירה: '+((e&&e.code)||e))})}
  savePushed()}
 window.addEventListener('online',function(){pushAll()});
 
-load();renderList();renderContacts();syncInit();
+load();stampContacts(true);S._cj=JSON.stringify(S.contacts)+JSON.stringify(S.learn);renderList();renderContacts();syncInit();
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 </script>
 </body>
