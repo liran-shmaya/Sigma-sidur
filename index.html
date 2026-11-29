@@ -55,6 +55,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .dch i{font-style:normal;font-size:12px;opacity:.8;margin-inline-start:4px}
 .dch.as{background:var(--sel);border-color:var(--ac)}
 .dch.cur{background:var(--ac);color:var(--ac2);border-color:var(--ac)}
+.dch.sub{border-color:#2e9e4f;background:#e8f8ee}.dch.sub.cur{background:#2e9e4f;color:#fff}.dch.sub.as{background:#c8f0d4}
 .dch.vac{opacity:.5;text-decoration:line-through}
 .rrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
 .rrow b{white-space:nowrap}.vshow{flex:1;min-height:34px;padding:6px 4px;cursor:text;line-height:1.9;font-size:15px}
@@ -188,12 +189,17 @@ details summary{cursor:pointer;color:var(--mu);font-size:13px;margin-top:6px}
 <input id="ptitle" oninput="setTitle(this.value)" placeholder="יום ותאריך…">
 <button class="icb" onclick="toggleMenu()" aria-label="תפריט">⋮</button>
 </div>
-<div class="meta"><span id="pmeta"></span><button class="chipb" id="pendBtn" onclick="togPend()">ממתינים בלבד</button><button class="chipb on" onclick="openBulk()">➤ שליחה לכל הנהגים</button><button class="chipb" onclick="sharePdf()">📄 PDF</button></div>
+<div class="meta"><span id="pmeta"></span><button class="chipb" id="pendBtn" onclick="togPend()">ממתינים בלבד</button><button class="chipb on" onclick="openBulk()">➤ שליחה לכל הנהגים</button><button class="chipb" onclick="sharePdf()">📄 PDF</button><button class="chipb" id="dmBtn" onclick="dmDialog()">📅 תאריך בהודעה</button></div>
 <div class="card ros" id="roster">
 <div class="rh"><b>הנהגים שלי</b><button class="chipb" id="rosTog" onclick="togRoster()">הסתר</button></div>
 <div id="rosBody">
 <div class="mu" style="margin-bottom:6px">לחץ על שורה, ואז על נהג כדי לשבץ אותו</div>
 <div id="rosChips" class="chips"></div>
+<div class="rrow"><b>קבלני משנה:</b><button class="chipb" id="subTog" onclick="togSub()">הצג</button></div>
+<div id="subBody" class="hide">
+<div id="subList"></div>
+<div class="row" style="margin-top:6px"><input id="subName" placeholder="שם (למשל: עמק חפר)" style="flex:1.4;margin:0"><input id="subPhone" inputmode="tel" placeholder="טלפון" style="flex:1;margin:0"><button class="btn s" onclick="addSub()">הוסף</button></div>
+</div>
 <div class="rrow"><b>נהגים פנויים:</b> <span id="rosFree"></span></div>
 <div class="rrow"><b>נהגים בחופש:</b><input id="vacInp" placeholder="הקלד שמות" autocomplete="off"><div id="vacShow" class="vshow hide"></div></div>
 <div class="rrow"><b>אחר:</b><input id="othInp" placeholder="הקלד כאן" autocomplete="off"></div>
@@ -252,6 +258,24 @@ var tt;function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');
 
 /* ===== תאריכים ===== */
 var WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function dateLine(pg){if(!pg||pg.dm==='off')return '';var d;
+ if(pg.dm&&/^\d{4}-\d{2}-\d{2}$/.test(pg.dm)){var a=pg.dm.split('-');d=new Date(+a[0],+a[1]-1,+a[2],12)}
+ else{var t=pgDate(pg);if(t>=9e15)return '';d=new Date(t)}
+ var n=new Date();n.setHours(12,0,0,0);var df=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)-n)/864e5);
+ var rel=df===0?'היום':df===1?'מחר':df===2?'מחרתיים':df===-1?'אתמול':'';
+ return (rel?rel+' ':'')+'יום '+WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)}
+function dmLabel(){var pg=curPage(),b=$('dmBtn');if(b&&pg)b.textContent='📅 '+(dateLine(pg)||'בלי תאריך')}
+function setDm(v){var pg=curPage();if(!pg)return;pg.dm=v;touch(pg);dlgClose();rsAll();sbBuild();dmLabel()}
+function dmDialog(){var pg=curPage();if(!pg)return;var b=$('dlg');b.innerHTML='<div class="dbox"><div class="dm">תאריך שיופיע בהתחלת ההודעה לנהג</div><div class="mu" style="margin-bottom:6px">עכשיו: '+esc(dateLine(pg)||'בלי תאריך')+'</div></div>';var box=b.firstChild;
+ function add(t,cls,f){var e=document.createElement('button');e.className='db '+(cls||'');e.textContent=t;e.onclick=f;box.appendChild(e)}
+ var d0=new Date();function off(n){var d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+n,12);return ymd(d)}
+ add('אוטומטי (לפי כותרת העמוד)','pri',function(){setDm('')});
+ add('היום',0,function(){setDm(off(0))});add('מחר',0,function(){setDm(off(1))});add('מחרתיים',0,function(){setDm(off(2))});
+ var inp=document.createElement('input');inp.type='date';inp.style.cssText='width:100%;margin-top:8px;font-size:17px;padding:10px';inp.value=(pg.dm&&pg.dm!=='off')?pg.dm:off(1);box.appendChild(inp);
+ add('השתמש בתאריך שנבחר',0,function(){if(inp.value)setDm(inp.value)});
+ add('בלי תאריך','bad',function(){setDm('off')});add('סגור',0,dlgClose);
+ b.onclick=function(ev){if(ev.target===b)dlgClose()};b.classList.remove('hide')}
 function dayTitle(d){return 'יום '+WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)}
 function tomorrow(){var d=new Date();d.setDate(d.getDate()+1);return d}
 function nextTitle(t){var m=String(t).match(/(\d{1,2})\.(\d{1,2})/);if(!m)return dayTitle(tomorrow());return dayTitle(new Date(new Date().getFullYear(),+m[2]-1,+m[1]+1))}
@@ -292,22 +316,33 @@ function decQP(n){n=String(n||'');if(!/=[0-9A-Fa-f]{2}/.test(n))return n;
  try{return new TextDecoder('utf-8').decode(new Uint8Array(by)).replace(/\s+/g,' ').trim()}catch(e){return n}}
 
 /* ===== פירוק שורה ===== */
-function keysOf(c){var a=[];if(c.nick)a.push(c.nick);var f=first(c.name);if(f&&a.indexOf(f)<0)a.push(f);return a}
-var DNS='background-color:#ffff00;font-weight:700;text-decoration:underline',HY=DNS,HG='background-color:#6bff6b;font-weight:700;text-decoration:underline';
+function keysOf(c){if(c.sub)return [];var a=[];if(c.nick)a.push(c.nick);var f=first(c.name);if(f&&a.indexOf(f)<0)a.push(f);return a}
+var SUBS='background-color:#6bff6b;font-weight:700;font-style:italic',DNS='background-color:#ffff00;font-weight:700;text-decoration:underline',HY=DNS,HG='background-color:#6bff6b;font-weight:700;text-decoration:underline';
 function drvKeyMap(){var m={};S.contacts.forEach(function(c){if(c.driver)keysOf(c).forEach(function(k){if(k&&k.indexOf(' ')<0)m[k]=1})});return m}
 function isDn(n){return n.nodeType===1&&n.tagName==='SPAN'&&n.getAttribute('style')===DNS}
-function fmtRoot(root,pos){var keys=drvKeyMap(),ch=false,D=root.ownerDocument,fs=root.textContent.search(/\S/);
- [].slice.call(root.querySelectorAll('span')).forEach(function(sp){var rg=D.createRange();rg.setStart(root,0);rg.setEndBefore(sp);var atStart=rg.toString().replace(/[\s\u00a0]/g,'')==='';if(isDn(sp)&&(atStart||!keys[strip(sp.textContent.trim())])){while(sp.firstChild)sp.parentNode.insertBefore(sp.firstChild,sp);sp.parentNode.removeChild(sp);ch=true}});
+function escRe(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+function subOk(txt){var t=String(txt).replace(/[\s ]+/g,' ').trim();return subSeqs().some(function(q){return q.t.join(' ')===t})}
+function fmtRoot(root,pos){var keys=drvKeyMap(),sq=subSeqs(),ch=false,D=root.ownerDocument,fs=root.textContent.search(/\S/);
+ [].slice.call(root.querySelectorAll('span')).forEach(function(sp){var st=sp.getAttribute('style');if(st!==DNS&&st!==SUBS)return;
+  var rg=D.createRange();rg.setStart(root,0);rg.setEndBefore(sp);var atStart=rg.toString().replace(/[\s ]/g,'')==='';
+  var tx=strip(sp.textContent.trim()),ok=st===DNS?keys[tx]:subOk(sp.textContent);
+  if(atStart||!ok){while(sp.firstChild)sp.parentNode.insertBefore(sp.firstChild,sp);sp.parentNode.removeChild(sp);ch=true}});
  root.normalize();
  var tw=D.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),nodes=[],n,off=0;
  while((n=tw.nextNode())){nodes.push({n:n,o:off});off+=n.nodeValue.length}
- nodes.forEach(function(x){var p=x.n.parentNode;while(p&&p!==root){if(isDn(p))return;p=p.parentNode}
-  var t=x.n.nodeValue,re=/[^\s,.;:()"'|!?]+/g,m,last=0,frag=null;
-  while((m=re.exec(t))){var w=strip(m[0]);if(!keys[w])continue;var a=x.o+m.index,b=a+m[0].length;if(a===fs)continue;if(pos>=0&&pos>=a&&pos<=b)continue;
-   if(!frag)frag=D.createDocumentFragment();
-   if(m.index>last)frag.appendChild(D.createTextNode(t.slice(last,m.index)));
-   var sp=D.createElement('span');sp.setAttribute('style',DNS);sp.textContent=m[0];frag.appendChild(sp);last=m.index+m[0].length}
-  if(frag){if(last<t.length)frag.appendChild(D.createTextNode(t.slice(last)));x.n.parentNode.replaceChild(frag,x.n);ch=true}});
+ var SEP='[\\s,.;:()"\'|!?\\u00a0]';
+ nodes.forEach(function(x){var p=x.n.parentNode;while(p&&p!==root){var ps=p.nodeType===1&&p.getAttribute('style');if(ps===DNS||ps===SUBS)return;p=p.parentNode}
+  var t=x.n.nodeValue,R=[];
+  function free(a,b){return !R.some(function(r){return a<r.e&&b>r.s})}
+  function okPos(a,b){var A=x.o+a,B=x.o+b;if(A===fs)return false;if(pos>=0&&pos>=A&&pos<=B)return false;return true}
+  sq.forEach(function(q){var re=new RegExp('(^|'+SEP+')('+q.t.map(escRe).join('[\\s\\u00a0]+')+')(?=$|'+SEP+')','g'),m;
+   while((m=re.exec(t))){var a=m.index+m[1].length,b=a+m[2].length;if(free(a,b)&&okPos(a,b))R.push({s:a,e:b,st:SUBS})}});
+  var re2=/[^\s,.;:()"'|!?]+/g,m2;
+  while((m2=re2.exec(t))){var w=strip(m2[0]);if(!keys[w])continue;var a2=m2.index,b2=a2+m2[0].length;if(free(a2,b2)&&okPos(a2,b2))R.push({s:a2,e:b2,st:DNS})}
+  if(!R.length)return;R.sort(function(u,v){return u.s-v.s});
+  var frag=D.createDocumentFragment(),last=0;
+  R.forEach(function(r){if(r.s>last)frag.appendChild(D.createTextNode(t.slice(last,r.s)));var sp=D.createElement('span');sp.setAttribute('style',r.st);sp.textContent=t.slice(r.s,r.e);frag.appendChild(sp);last=r.e});
+  if(last<t.length)frag.appendChild(D.createTextNode(t.slice(last)));x.n.parentNode.replaceChild(frag,x.n);ch=true});
  return ch}
 function caretPos(el){var s=getSelection();if(!s.rangeCount||document.activeElement!==el||!el.contains(s.anchorNode))return -1;var r=document.createRange();r.selectNodeContents(el);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length}
 function setCaret(el,pos){var tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),n,o=0;while((n=tw.nextNode())){var l=n.nodeValue.length;if(pos<=o+l){var r=document.createRange();r.setStart(n,pos-o);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);return}o+=l}}
@@ -318,7 +353,8 @@ function fmtSched(t){clearTimeout(fmtT);var p=caretPos(t);if(p<1)return;if(/[\s\
 function fmtPageAll(pg){var any=false;pg.items.forEach(function(it){if(!it.html)return;var d=new DOMParser().parseFromString('<body>'+it.html+'</body>','text/html');if(fmtRoot(d.body,-1)){it.html=sanit(d.body.innerHTML);any=true}});if(any){pg.updated=Date.now();save()}}
 function strip(w){return w.replace(/[,.;:()"]/g,'')}
 var CRX="(?:כננת|וכננת|פרק|ופרק|סל|וסל|גיב|ג'יב|וינץ'|ווינץ'|וינץ|ווינץ|פלטפורמה|ופלטפורמה)";
-var CR=new RegExp("((?:(?:מנוף|סמי|דאבל|דבל)\\s+)*\\d+(?:\\s*[\\/-]\\s*\\d+)?\\s*טון(?:\\s+(?:(?:פלוס|בלי|עם)\\s+)?"+CRX+"){0,4})");
+var VEH="(?:סמי\\s+פלטה|סמי\\s+מתארכת|פלטה|מוביל|מתארכת)",EXT="(?:\\s+(?:(?:פלוס|בלי|עם)\\s+)?"+CRX+"){0,4}",TON="\\d+(?:\\s*[\\/-]\\s*\\d+)?\\s*טון";
+var CR=new RegExp("("+VEH+"(?:\\s+"+TON+")?"+EXT+"|(?:(?:מנוף|סמי|דאבל|דבל)\\s+)*"+TON+EXT+")");
 var TIMERE=/\b\d{1,2}:\d{2}\b/;
 var PRE=['באר','ראש','פתח','קרית','קריית','תל','בית','כפר','נס','גן','רמת','אור','מזכרת','יד','עין','הוד','אבן','בני','מעלה','צור','חוף','אזור','משמר','נווה','צומת','גבעת','זכרון','שער','אלון','בת'];
 /* ===== מילון מקומות ושמות ===== */
@@ -386,6 +422,10 @@ function setContact(o,seg,cands){seg=seg.slice();
  o.cname=seg.join(' ');
  if(cands.length===1){o.cphone=cands[0].phone;o.cid=cands[0].id}else if(cands.length>1)o.ccands=cands.map(function(c){return c.id})}
 function guessDriver(o,tok){var g=S.contacts.filter(function(c){return !c.driver&&keysOf(c).indexOf(tok)>-1});if(g.length&&g.length<=3){o.guess=g.map(function(c){return c.id});o.guessTok=tok;return true}return false}
+function subSeqs(){var r=[];S.contacts.forEach(function(c){if(!c.sub||!c.driver)return;var a=nameToks(c.name);if(a.length)r.push({c:c,t:a});if(c.nick){var b=nameToks(c.nick);if(b.length)r.push({c:c,t:b})}});r.sort(function(x,y){return y.t.length-x.t.length});return r}
+function subFind(tk){var best=null,sq=subSeqs(),w=tk.map(strip);
+ sq.forEach(function(q){for(var i=w.length-q.t.length;i>=0;i--){var ok=true;for(var k=0;k<q.t.length;k++)if(w[i+k]!==q.t[k]){ok=false;break}
+  if(ok){if(!best||i>best.i||(i===best.i&&q.t.length>best.len))best={i:i,len:q.t.length,c:q.c};break}}});return best}
 function setDriverByName(o,name){o.drvName=name;if(!name)return;var w=strip(name.trim());for(var j=0;j<S.contacts.length;j++){var c=S.contacts[j];if(c.driver&&(keysOf(c).indexOf(w)>-1||c.name===w)){o.driver=c.id;o.drvName=c.nick||first(c.name);return}}guessDriver(o,w)}
 function pullTime(o){['from','to','customer','crane','cname'].forEach(function(k){if(o.time)return;var m=String(o[k]).match(TIMERE);if(m){o.time=m[0];o[k]=o[k].replace(m[0],' ').replace(/\s+/g,' ').trim()}})}
 function parseDay0(raw){
@@ -398,7 +438,8 @@ function parseDay0(raw){
   pullTime(o);var sg=nameToks(o.cname);if(sg.length){var cs=contactCands(sg);if(cs.length)setContact(o,sg,cs)}return o}
  var tk=t.split(/\s+/),di=-1,dc=null;
  for(var i=tk.length-1;i>=(tk.length>1?1:0)&&di<0;i--){var w=strip(tk[i]);for(var j=0;j<S.contacts.length;j++){var c=S.contacts[j];if(c.driver&&keysOf(c).indexOf(w)>-1){di=i;dc=c;break}}}
- if(dc){o.driver=dc.id;o.drvName=dc.nick||first(dc.name);o.internal=tk.slice(di+1).join(' ');tk=tk.slice(0,di)}
+ var sf=subFind(tk),sl=1;if(sf&&sf.i>=(tk.length>1?1:0)&&(di<0||sf.i>di)){dc=sf.c;di=sf.i;sl=sf.len}
+ if(dc){o.driver=dc.id;o.drvName=drvNick(dc);o.internal=tk.slice(di+sl).join(' ');tk=tk.slice(0,di)}
  else if(tk.length>1&&!(lex().places[strip(tk[tk.length-1])]&&!lex().names[strip(tk[tk.length-1])])&&guessDriver(o,strip(tk[tk.length-1])))tk=tk.slice(0,-1);
  var s=tk.join(' ');
  var m=s.match(TIMERE);if(m){o.time=m[0];s=s.replace(m[0],' ').replace(/\s+/g,' ').trim()}
@@ -420,11 +461,12 @@ function parseDay0(raw){
 function parseDay(raw,opts){var o=parseDay0(raw);
  if(o&&opts&&opts.cid){var c=cById(opts.cid);if(c){var same=o.cid===c.id;o.cphone=c.phone;o.ccands=null;o.cid=c.id;if(!o.cname||!same&&!(c.name.indexOf(o.cname)===0))o.cname=o.cname&&!same?c.name:(c.nick||first(c.name))}}
  return o}
-function dayMsg(o,pg){var L=[];var h=[pg&&pg.prefix,o.customer].filter(Boolean).join(' ');if(h)L.push(h);
+function dayMsg(o,pg,note){var L=[];var h=[pg&&pg.prefix,o.customer].filter(Boolean).join(' ');if(h)L.push(h);
  if(o.crane)L.push(o.crane);
- var loc=[o.from,o.to].filter(Boolean).join(' ');var l=[loc,o.time].filter(Boolean).join(' ');if(l)L.push(l);
+ var l=[o.from,o.time,o.to].filter(Boolean).join(' ');if(l)L.push(l);
  (o.wz||[]).forEach(function(z){L.push((o.wz.length>1?(z.k==='from'?'📍 וויז, ממקום: ':'📍 וויז, למקום: '):'📍 וויז: ')+wazeUrl(z.a))});
  if(o.cname||o.cphone)L.push('איש קשר '+[o.cname,o.cphone].filter(Boolean).join('\n'));
+ if(note&&String(note).trim())L.push(String(note).trim());
  return L.join('\n')}
 
 /* ===== מסכים ===== */
@@ -494,11 +536,11 @@ function setDone(it,v){it.done=v;if(v)it.sentText=plain(it.html);var w=itemEl(it
 
 /* ===== פירוט שליחה מתחת לשורה ===== */
 function msgFor(it){var pg=curPage(),t=plain(it.html),p=parseDay(t,it)||{raw:t};var did=it.drv||p.driver;var dv=S.contacts.filter(function(c){return c.id===did})[0];
- return{t:t,p:p,dv:dv,msg:it.free?t:dayMsg(p,pg)}}
+ var body=it.free?t:dayMsg(p,pg,it.note),dl=it.free?'':dateLine(pg);return{t:t,p:p,dv:dv,body:body,msg:(dl?dl+'\n':'')+body}}
 function rsHtml(it){var r=msgFor(it);if(!r.t)return '';
  if(!r.dv)return '<button class="rsb no" data-a="pick">בחר נהג</button>';
  var url='https://wa.me/'+norm(r.dv.phone)+'?text='+encodeURIComponent(r.msg);
- return '<a class="rsb'+(it.done?' again':'')+'" data-a="rs" target="_blank" rel="noopener" href="'+esc(url)+'" aria-label="שלח בוואטסאפ">'+(it.done?'↻':'➤')+'<small>'+esc(r.dv.nick||first(r.dv.name))+(it.img?' 📎':'')+'</small></a>'}
+ return '<a class="rsb'+(it.done?' again':'')+'" data-a="rs" target="_blank" rel="noopener" href="'+esc(url)+'" aria-label="שלח בוואטסאפ">'+(it.done?'↻':'➤')+'<small>'+esc(drvNick(r.dv))+(it.img?' 📎':'')+'</small></a>'}
 function rsUpdate(id){var w=itemEl(id),it=itemOf(id);if(w&&it)w.querySelector('.rs').innerHTML=rsHtml(it);schedRoster()}
 function rsAll(){$$('#items .it').forEach(function(w){rsUpdate(w.getAttribute('data-id'))})}
 function kv(k,v){return '<span class="k">'+k+'</span><span>'+(v?esc(v):'—')+'</span>'}
@@ -526,7 +568,7 @@ function sbHtml(it){var r=msgFor(it);if(!r.t)return '<div class="sbx mu">כתו�
   else if(p.cname&&!it.cid)teachH='<button class="btn s x" data-sb="teach" data-k="places" data-w="'+esc(p.cname)+'">"'+esc(p.cname)+'" הוא מקום, לא איש קשר</button>'}
  return '<div class="sbx">'
   +'<div class="sbhd"><button data-sb="tog">▲ צמצם</button></div>'
-  +'<div class="chips" data-roster="1">'+drvChips(curPage())+'</div>'
+  +'<div class="chips" data-roster="1">'+drvChips(curPage())+'</div>'+subChipsH(curPage())
   +'<div class="row"><select data-sb="drv" style="flex:1;margin:0">'+drvOptions(r.dv?r.dv.id:'')+'</select><label class="chk"><input type="checkbox" data-sb="free"'+(it.free?' checked':'')+'>טקסט חופשי</label></div>'
   +'<div class="lbl">חיפוש נהג</div>'+pkSearch('drv')
   +guessH
@@ -534,6 +576,7 @@ function sbHtml(it){var r=msgFor(it);if(!r.t)return '<div class="sbx mu">כתו�
   +((p.wz&&p.wz.length&&!it.free)?'<div class="row" style="margin-bottom:6px">'+p.wz.map(function(z){return '<a class="btn s x" target="_blank" rel="noopener" href="'+esc(wazeUrl(z.a))+'">🧭 וויז: '+esc(z.a)+'</a>'}).join('')+'</div>':'')
   +(teachH?'<div class="row" style="margin-bottom:6px">'+teachH+'</div>':'')
   +imgPanel(it)
+  +(it.free?'':'<div class="lbl">הערה לנהג (תופיע אחרי איש הקשר)</div><textarea data-note rows="2" placeholder="למשל: להגיע עם ברזנט" style="margin-bottom:6px">'+esc(it.note||'')+'</textarea>')
   +(it.free?'':'<div class="lbl">מקום שלא זוהה? הוסף כאן (למשל: מכון דוד)</div><div class="row" style="margin-bottom:6px"><input style="flex:1;margin:0" data-apl placeholder="שם המקום"><button class="btn s x" data-sb="addpl">שמור כמקום</button></div>')
   +(it.free?'':ctSelect(it,p)+'<div class="lbl">חיפוש איש קשר</div>'+pkSearch('cid'))
   +(needPhone?'<div class="row" style="margin-bottom:6px"><input style="flex:1;margin:0" inputmode="tel" placeholder="טלפון של '+esc(p.cname)+' (לשמירה)"><button class="btn s x" data-sb="savec">שמור</button></div>':'')
@@ -545,7 +588,7 @@ function sbHtml(it){var r=msgFor(it);if(!r.t)return '<div class="sbx mu">כתו�
   +'<input type="text" data-ap="name" placeholder="שם" value="'+esc(p.cname||'')+'"><input type="tel" data-ap="phone" inputmode="tel" placeholder="טלפון"><input type="text" data-ap="nick" placeholder="כינוי (אופציונלי)">'
   +'<div class="row"><label class="chk"><input type="radio" name="aprole" value="c" checked>איש קשר</label><label class="chk"><input type="radio" name="aprole" value="d">נהג</label><button class="btn x" data-sb="addp">הוסף ושייך לשורה</button></div></details>'
   +'</div>'}
-function sbBuild(){var ae=document.activeElement;if(ae&&ae.closest&&ae.closest('.sb')&&ae.tagName==='INPUT'&&ae.type!=='checkbox')return;
+function sbBuild(){var ae=document.activeElement;if(ae&&ae.closest&&ae.closest('.sb')&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&ae.type!=='checkbox')))return;
  $$('#items .sb').forEach(function(x){x.innerHTML=''});var it=itemOf(S.sel);if(!it)return;var w=itemEl(it.id);if(w){w.querySelector('.sb').innerHTML=sbHtml(it);imgHydrate()}}
 function selectItem(id){if(S.sel===id)return;S.sbMin=false;S.sel=id;$$('#items .it.sel').forEach(function(x){x.classList.remove('sel')});var w=itemEl(id);if(w)w.classList.add('sel');sbBuild();schedRoster()}
 
@@ -555,7 +598,8 @@ itemsEl.addEventListener('change',function(e){var f=e.target.closest&&e.target.c
 itemsEl.addEventListener('compositionstart',function(){composing=1});
 itemsEl.addEventListener('compositionend',function(){composing=0});
 itemsEl.addEventListener('focusout',function(e){var ft=e.target.closest&&e.target.closest('.txt');if(ft)setTimeout(function(){fmtLive(ft)},0);setTimeout(function(){var a=document.activeElement;if(!(a&&a.closest&&a.closest('#items .txt')))document.body.classList.remove('typing')},150)});
-itemsEl.addEventListener('input',function(e){var pk=e.target.getAttribute&&e.target.getAttribute('data-pk');if(pk){e.target.parentNode.querySelector('.pkres').innerHTML=pkResults(e.target.value);return}var t=e.target.closest&&e.target.closest('.txt');if(t){syncFromEl(t);fmtSched(t)}});
+itemsEl.addEventListener('input',function(e){var pk=e.target.getAttribute&&e.target.getAttribute('data-pk');if(pk){e.target.parentNode.querySelector('.pkres').innerHTML=pkResults(e.target.value);return}if(e.target.hasAttribute&&e.target.hasAttribute('data-note')){var ni=itemOf(S.sel);if(ni){ni.note=e.target.value;touch(curPage());var pv=e.target.closest('.sb').querySelector('.pv');if(pv)pv.textContent=msgFor(ni).msg;rsUpdate(ni.id)}return}
+ var t=e.target.closest&&e.target.closest('.txt');if(t){syncFromEl(t);fmtSched(t)}});
 itemsEl.addEventListener('keydown',function(e){var t=e.target.closest&&e.target.closest('.txt');if(!t)return;
  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();newAfter(idOf(t))}
  else if(e.key==='Backspace'&&!plain(t.innerHTML)){e.preventDefault();delItem(idOf(t),true)}});
@@ -646,14 +690,24 @@ $('menu').addEventListener('click',function(e){var b=e.target.closest('[data-m]'
 
 
 /* ===== רשימת נהגים ושלוש שורות ===== */
-function drvList(){return S.contacts.filter(function(c){return c.driver})}
-function drvNick(c){return c.nick||first(c.name)}
+function drvList(){return S.contacts.filter(function(c){return c.driver&&!c.sub})}
+function drvNick(c){return c.nick||(c.sub?c.name:first(c.name))}
 function onVac(c,pg){var t=String(pg&&pg.vac||'').split(/[\s,;،\/\n]+/).filter(Boolean);var ks=keysOf(c);return t.some(function(x){return ks.indexOf(x)>=0})}
 function drvCounts(pg){var cnt={};pg.items.forEach(function(it){if(!plain(it.html))return;var r=msgFor(it);if(r.dv)cnt[r.dv.id]=(cnt[r.dv.id]||0)+1});return cnt}
 function drvChips(pg){var cnt=drvCounts(pg),si=itemOf(S.sel),cur=si?msgFor(si).dv:null;
  var h=drvList().map(function(c){var cl='dch'+(cnt[c.id]?' as':'')+(onVac(c,pg)?' vac':'')+(cur&&cur.id===c.id?' cur':'');
   return '<button type="button" class="'+cl+'" data-cid="'+c.id+'">'+esc(drvNick(c))+(cnt[c.id]?'<i>'+cnt[c.id]+'</i>':'')+'</button>'}).join('');
  return h||'<span class="mu">אין נהגים. סמן נהגים בלשונית אנשי קשר.</span>'}
+function subIsOpen(){try{return localStorage.getItem('sidur_sub')==='1'}catch(e){return false}}
+function subListC(){return S.contacts.filter(function(c){return c.driver&&c.sub})}
+function togSub(){try{localStorage.setItem('sidur_sub',subIsOpen()?'0':'1')}catch(e){}subRender();sbBuild()}
+function subBtn(c,cnt,cur){return '<button type="button" class="dch sub'+(cnt[c.id]?' as':'')+(cur&&cur.id===c.id?' cur':'')+'" data-cid="'+c.id+'">'+esc(c.name)+(cnt[c.id]?'<i>'+cnt[c.id]+'</i>':'')+'</button>'}
+function subChipsH(pg){var l=subListC();if(!l.length||!subIsOpen())return '';var cnt=drvCounts(pg),si=itemOf(S.sel),cur=si?msgFor(si).dv:null;return '<div class="chips" data-roster="1" style="margin-top:4px">'+l.map(function(c){return subBtn(c,cnt,cur)}).join('')+'</div>'}
+function subRender(){if(!$('subBody'))return;var o=subIsOpen(),l=subListC();$('subBody').classList.toggle('hide',!o);$('subTog').textContent=o?'הסתר':'הצג ('+l.length+')';if(!o)return;
+ var pg=curPage(),cnt=pg?drvCounts(pg):{},si=itemOf(S.sel),cur=si?msgFor(si).dv:null;
+ $('subList').innerHTML=l.length?l.map(function(c){return '<div class="rrow">'+subBtn(c,cnt,cur)+'<span class="mu" style="flex:1">'+esc(c.phone)+'</span><button type="button" class="chipb" data-delsub="'+c.id+'">✕</button></div>'}).join(''):'<div class="mu">עדיין אין קבלני משנה. הוסף שם וטלפון למטה.</div>'}
+function addSub(){var n=$('subName').value.trim(),p=$('subPhone').value.trim();if(!n||!p){toast('חסר שם או טלפון');return}
+ S.contacts.push({id:uid(),name:n,phone:p,nick:'',driver:true,sub:true});$('subName').value='';$('subPhone').value='';save();subRender();sbBuild();rsAll();toast('נוסף קבלן משנה: '+n)}
 function freeDrivers(pg){var cnt=drvCounts(pg);return drvList().filter(function(c){return !cnt[c.id]&&!onVac(c,pg)})}
 var rosT;function schedRoster(){clearTimeout(rosT);rosT=setTimeout(rosterRender,250)}
 function namesHtml(a,st){return a.map(function(n){return '<span style="'+st+'">'+esc(n)+'</span>'}).join('، ')}
@@ -662,7 +716,7 @@ function frH(pg){var f=freeDrivers(pg).map(drvNick);return f.length?namesHtml(f,
 function vacH(pg){return vacNames(pg).map(function(n){return '<span style="'+HG+'">'+esc(n)+'</span>'}).join(' ')}
 function vacRefresh(){var pg=curPage();if(!pg||!$('vacShow'))return;var has=vacNames(pg).length>0,foc=document.activeElement===$('vacInp');
  $('vacShow').innerHTML=vacH(pg);$('vacShow').classList.toggle('hide',!(has&&!foc));$('vacInp').classList.toggle('hide',has&&!foc)}
-function rosterRender(){var pg=curPage();if(!pg||!$('rosChips'))return;
+function rosterRender(){var pg=curPage();if(!pg||!$('rosChips'))return;dmLabel();subRender();
  $('rosChips').innerHTML=drvChips(pg);
  $('rosFree').innerHTML=frH(pg);vacRefresh()}
 function rosterOpen(pg){var open=true;try{open=localStorage.getItem('sidur_ro')!=='0'}catch(e){}
@@ -675,7 +729,8 @@ function assignDrv(cid){var it=itemOf(S.sel);if(!it){toast('לחץ קודם על
  var r=msgFor(it),c=cById(cid);if(!c)return;
  if(it.drv===cid){it.drv=''}else it.drv=cid;
  touch(curPage());rsUpdate(it.id);sbBuild();rosterRender();toast(it.drv?('שובץ: '+drvNick(c)):('הוסר שיבוץ ידני: '+drvNick(c)))}
-$('roster').addEventListener('click',function(e){var b=e.target.closest('.dch');if(b)assignDrv(b.getAttribute('data-cid'))});
+$('roster').addEventListener('click',function(e){var d=e.target.closest('[data-delsub]');if(d){var id=d.getAttribute('data-delsub'),c=cById(id);if(c)dlg('למחוק את קבלן המשנה "'+c.name+'"?',[{t:'🗑 מחק',c:'bad',f:function(){delContact(id);subRender();sbBuild();rsAll()}},{t:'ביטול'}]);return}
+ var b=e.target.closest('.dch');if(b)assignDrv(b.getAttribute('data-cid'))});
 $('roster').addEventListener('input',function(e){var pg=curPage();if(!pg)return;
  if(e.target.id==='vacInp'){pg.vac=e.target.value;touch(pg);schedRoster()}else if(e.target.id==='othInp'){pg.other=e.target.value;touch(pg)}});
 
@@ -792,12 +847,12 @@ function bulkGroups(){var pg=curPage(),g={},order=[],nod=0;
  return{g:g,order:order,nod:nod}}
 function groupMsg(grp){var pg=curPage(),its=grp.items;
  if(its.length===1)return its[0].r.msg;
- return 'סידור עבודה '+(pg.title||'')+'\n\n'+its.map(function(x,i){return (i+1)+'.\n'+x.r.msg}).join('\n\n')}
+ return (dateLine(pg)||('סידור עבודה '+(pg.title||'')))+'\n\n'+its.map(function(x,i){return (i+1)+'.\n'+x.r.body}).join('\n\n')}
 function renderBulkOrders(){var G=bulkGroups(),n=0;G.order.forEach(function(id){n+=G.g[id].items.length});
  $('bSum').textContent=n?(n+' סידורים ממתינים ל־'+G.order.length+' נהגים'+(G.nod?'. '+G.nod+' בלי נהג מזוהה (לא ייכללו)':'')):('אין סידורים ממתינים עם נהג מזוהה'+(G.nod?'. '+G.nod+' בלי נהג.':''));
  $('bList').innerHTML=G.order.map(function(id){var grp=G.g[id],dv=grp.dv,its=grp.items;
   var msg=bulkMode==='one'?groupMsg(grp):its[0].r.msg;
-  var label=bulkMode==='one'?('שלח ל'+(dv.nick||first(dv.name))+(its.length>1?' ('+its.length+' סידורים)':'')):('שלח סידור 1 מתוך '+its.length);
+  var label=bulkMode==='one'?('שלח ל'+drvNick(dv)+(its.length>1?' ('+its.length+' סידורים)':'')):('שלח סידור 1 מתוך '+its.length);
   return '<div class="card"><div class="bk"><b>'+esc(dv.name)+'</b><span class="mu">'+its.length+' סידורים</span></div>'
    +'<details><summary>תצוגה מקדימה</summary><div class="pv">'+esc(msg)+'</div></details>'
    +'<div style="margin-top:8px"><a class="btn" target="_blank" rel="noopener" data-bk="'+id+'" href="'+esc('https://wa.me/'+norm(dv.phone)+'?text='+encodeURIComponent(msg))+'">'+esc(label)+'</a></div></div>'}).join('')}
@@ -913,7 +968,7 @@ function imgFlush(){if(!FDB||!FUID)return;imgQ().forEach(function(id){idbGet(id)
 function listenImgs(){unsubI=uref().collection('imgs').onSnapshot(function(sn){var ch=false,jobs=[];sn.docChanges().forEach(function(c){if(c.type==='removed')return;var d=c.doc.data(),id=c.doc.id;if(!d||!d.data)return;
  jobs.push(idbGet(id).then(function(r){if(!r){return idbPut({id:id,data:d.data,u:d.u||0}).then(function(){ch=true})}}))});
  Promise.all(jobs).then(function(){if(ch)imgRefresh()}).catch(function(){})},function(e){})}
-function typingNow(){var a=document.activeElement||{};return document.body.classList.contains('typing')||/^(vacInp|othInp|ptitle)$/.test(a.id||'')}
+function typingNow(){var a=document.activeElement||{};return document.body.classList.contains('typing')||/^(vacInp|othInp|ptitle|subName|subPhone)$/.test(a.id||'')||(a.hasAttribute&&a.hasAttribute('data-note'))}
 function mergePage(id,d){var tb=S.tomb[id];if(tb&&tb>=d.updated)return false;
  var loc=S.pages.filter(function(p){return p.id===id})[0];
  if(loc&&loc.updated>=d.updated){pushed[id]=Math.max(pushed[id]||0,d.updated);return false}
