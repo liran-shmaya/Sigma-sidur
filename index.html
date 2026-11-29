@@ -123,6 +123,11 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .txt:empty::before{content:attr(data-ph);color:var(--mu);opacity:.6}
 .txt [style*="background"]{color:#111}
 .sb{grid-column:1/-1}
+.ak{grid-column:2/-1;padding:0 2px 4px}.ak:empty{display:none}
+.akb{border:1px solid #e0b100;border-radius:999px;padding:4px 12px;font-size:13px;background:#fff7e0;color:#6b4e00;font-family:inherit}
+.akb.ok{background:#e6f7ea;border-color:#2e9e4f;color:#1b5e20}.akb.due{background:#ffe9c2;border-color:#ff9800;color:#7a4300}.akb.esc{background:#fdecea;border-color:#c62828;color:#b71c1c;font-weight:700}
+#ackBanner{position:fixed;left:84px;right:12px;bottom:26px;z-index:60;background:#b71c1c;color:#fff;border-radius:14px;padding:10px 14px;font-size:15px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.arow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bd)}.arow .row{gap:6px;flex-wrap:nowrap}
 .rs{align-self:start;margin-top:2px}
 .rsb{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:56px;min-height:46px;padding:4px 8px;border-radius:10px;border:1px solid var(--ac);background:var(--ac);color:var(--ac2);font:inherit;font-size:20px;line-height:1.1;text-decoration:none;cursor:pointer}
 .rsb small{font-size:11px;font-weight:600;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -205,6 +210,10 @@ details summary{cursor:pointer;color:var(--mu);font-size:13px;margin-top:6px}
 <div class="rrow"><b>אחר:</b><input id="othInp" placeholder="הקלד כאן" autocomplete="off"></div>
 </div>
 </div>
+<div class="card ros hide" id="ackCard">
+<div class="rh"><b>אישורי קבלה</b><span class="mu" id="ackSum"></span><button class="chipb" id="ackNotif" onclick="ackNotifToggle()">🔔 התראות</button></div>
+<div id="ackList"></div>
+</div>
 <div id="menu" class="menu hide"></div>
 <div class="tbw" id="tbw">
 <div class="tb">
@@ -217,6 +226,7 @@ details summary{cursor:pointer;color:var(--mu);font-size:13px;margin-top:6px}
 </div>
 <div class="pop hide" id="pop"></div>
 </div>
+<div id="ackBanner" class="hide"></div>
 <div id="items"></div>
 <button class="btn s" style="margin-top:8px" onclick="addEnd()">+ שורה חדשה</button>
 </div>
@@ -259,13 +269,14 @@ var tt;function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');
 /* ===== תאריכים ===== */
 var WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-function dateLine(pg){if(!pg||pg.dm==='off')return '';var d;
+function dateLine(pg){var c=dateCore(pg);return c?'קיבלת סידור '+c:''}
+function dateCore(pg){if(!pg||pg.dm==='off')return '';var d;
  if(pg.dm&&/^\d{4}-\d{2}-\d{2}$/.test(pg.dm)){var a=pg.dm.split('-');d=new Date(+a[0],+a[1]-1,+a[2],12)}
  else{var t=pgDate(pg);if(t>=9e15)return '';d=new Date(t)}
  var n=new Date();n.setHours(12,0,0,0);var df=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)-n)/864e5);
- var rel=df===0?'היום':df===1?'מחר':df===2?'מחרתיים':df===-1?'אתמול':'';
- return (rel?rel+' ':'')+'יום '+WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)}
-function dmLabel(){var pg=curPage(),b=$('dmBtn');if(b&&pg)b.textContent='📅 '+(dateLine(pg)||'בלי תאריך')}
+ var rel=df===0?'להיום':df===1?'למחר':df===2?'למחרתיים':df===-1?'לאתמול':'';
+ return (rel?rel+' ':'ל')+'יום '+WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)}
+function dmLabel(){var pg=curPage(),b=$('dmBtn');if(b&&pg)b.textContent='📅 '+(dateCore(pg)||'בלי תאריך')}
 function setDm(v){var pg=curPage();if(!pg)return;pg.dm=v;touch(pg);dlgClose();rsAll();sbBuild();dmLabel()}
 function dmDialog(){var pg=curPage();if(!pg)return;var b=$('dlg');b.innerHTML='<div class="dbox"><div class="dm">תאריך שיופיע בהתחלת ההודעה לנהג</div><div class="mu" style="margin-bottom:6px">עכשיו: '+esc(dateLine(pg)||'בלי תאריך')+'</div></div>';var box=b.firstChild;
  function add(t,cls,f){var e=document.createElement('button');e.className='db '+(cls||'');e.textContent=t;e.onclick=f;box.appendChild(e)}
@@ -463,7 +474,9 @@ function parseDay(raw,opts){var o=parseDay0(raw);
  return o}
 function dayMsg(o,pg,note){var L=[];var h=[pg&&pg.prefix,o.customer].filter(Boolean).join(' ');if(h)L.push(h);
  if(o.crane)L.push(o.crane);
- var l=[o.from,o.time,o.to].filter(Boolean).join(' ');if(l)L.push(l);
+ if(o.to){L.push('ממקום: '+[o.from,o.time].filter(Boolean).join(' '));L.push('למקום: '+o.to)}
+ else if(o.from)L.push('מיקום: '+[o.from,o.time].filter(Boolean).join(' '));
+ else if(o.time)L.push('שעה: '+o.time);
  (o.wz||[]).forEach(function(z){L.push((o.wz.length>1?(z.k==='from'?'📍 וויז, ממקום: ':'📍 וויז, למקום: '):'📍 וויז: ')+wazeUrl(z.a))});
  if(o.cname||o.cphone)L.push('איש קשר '+[o.cname,o.cphone].filter(Boolean).join('\n'));
  if(note&&String(note).trim())L.push(String(note).trim());
@@ -511,11 +524,11 @@ function openPage(id){S.cur=id;S.sel='';var pg=curPage();if(!pg)return;fmtPageAl
 function closePage(){var pg=curPage();if(pg){pg.items=pg.items.filter(function(i){return plain(i.html)});save()}S.cur='';S.sel='';renderList();show('list')}
 function setTitle(v){var pg=curPage();if(!pg)return;pg.title=v;touch(pg)}
 function updateMeta(){var pg=curPage();if(!pg)return;var its=pg.items.filter(function(i){return plain(i.html)});var dn=its.filter(function(i){return i.done}).length;
- $('pmeta').textContent=metaDate(pg.created)+(its.length?' · '+dn+' מתוך '+its.length+' נשלחו':'')}
+ var ak=its.filter(function(i){return i.done&&i.ack}).length;$('pmeta').textContent=metaDate(pg.created)+(its.length?' · '+dn+' מתוך '+its.length+' נשלחו':'')+(ak?' · '+ak+' אושרו':'')}
 
 /* ===== שורות ===== */
 function mkItemEl(it){var w=document.createElement('div');w.className='it'+(it.done?' done':'');w.setAttribute('data-id',it.id);
- w.innerHTML='<button class="circ" data-a="circ" aria-label="סמן כנשלח"></button><span class="num"></span><div class="txt" contenteditable="true" dir="rtl" data-ph="כתוב סידור…"></div><div class="rs"></div><div class="sb"></div>';
+ w.innerHTML='<button class="circ" data-a="circ" aria-label="סמן כנשלח"></button><span class="num"></span><div class="txt" contenteditable="true" dir="rtl" data-ph="כתוב סידור…"></div><div class="rs"></div><div class="ak"></div><div class="sb"></div>';
  w.querySelector('.txt').innerHTML=sanit(it.html);w.querySelector('.rs').innerHTML=rsHtml(it);return w}
 function itemEl(id){return document.querySelector('.it[data-id="'+id+'"]')}
 function itemOf(id){var pg=curPage();return pg&&pg.items.filter(function(i){return i.id===id})[0]}
@@ -532,16 +545,16 @@ function delItem(id,focusPrev){var pg=curPage();var ids=pg.items.map(function(x)
  if(S.sel===id)S.sel='';touch(pg);updateMeta();var f=prev||next;if(f&&focusPrev)focusEl(f.querySelector('.txt'))}
 function syncFromEl(el){var id=idOf(el),it=itemOf(id);if(!it)return;it.html=sanit(el.innerHTML);if(!plain(it.html))it.html='';touch(curPage());rsUpdate(it.id);schedSb()}
 var sbt;function schedSb(){clearTimeout(sbt);sbt=setTimeout(sbBuild,250)}
-function setDone(it,v){it.done=v;if(v)it.sentText=plain(it.html);var w=itemEl(it.id);if(w)w.classList.toggle('done',v);touch(curPage());rsUpdate(it.id);updateMeta()}
+function setDone(it,v){it.done=v;if(v){it.sentText=plain(it.html);it.sentAt=Date.now();it.ack=0;it.rem=0;it.remAt=0}else{it.sentAt=0;it.ack=0;it.rem=0;it.remAt=0}var w=itemEl(it.id);if(w)w.classList.toggle('done',v);touch(curPage());rsUpdate(it.id);updateMeta()}
 
 /* ===== פירוט שליחה מתחת לשורה ===== */
 function msgFor(it){var pg=curPage(),t=plain(it.html),p=parseDay(t,it)||{raw:t};var did=it.drv||p.driver;var dv=S.contacts.filter(function(c){return c.id===did})[0];
- var body=it.free?t:dayMsg(p,pg,it.note),dl=it.free?'':dateLine(pg);return{t:t,p:p,dv:dv,body:body,msg:(dl?dl+'\n':'')+body}}
+ var body=it.free?t:dayMsg(p,pg,it.note),dl=it.free?'':dateLine(pg);return{t:t,p:p,dv:dv,body:body,msg:(dl?dl+'\n':'')+body+'\n\n'+ACK_TXT}}
 function rsHtml(it){var r=msgFor(it);if(!r.t)return '';
  if(!r.dv)return '<button class="rsb no" data-a="pick">בחר נהג</button>';
  var url='https://wa.me/'+norm(r.dv.phone)+'?text='+encodeURIComponent(r.msg);
  return '<a class="rsb'+(it.done?' again':'')+'" data-a="rs" target="_blank" rel="noopener" href="'+esc(url)+'" aria-label="שלח בוואטסאפ">'+(it.done?'↻':'➤')+'<small>'+esc(drvNick(r.dv))+(it.img?' 📎':'')+'</small></a>'}
-function rsUpdate(id){var w=itemEl(id),it=itemOf(id);if(w&&it)w.querySelector('.rs').innerHTML=rsHtml(it);schedRoster()}
+function rsUpdate(id){var w=itemEl(id),it=itemOf(id);if(w&&it){w.querySelector('.rs').innerHTML=rsHtml(it);akUpdate(w,it)}schedRoster()}
 function rsAll(){$$('#items .it').forEach(function(w){rsUpdate(w.getAttribute('data-id'))})}
 function kv(k,v){return '<span class="k">'+k+'</span><span>'+(v?esc(v):'—')+'</span>'}
 function optC(c,sel){return '<option value="'+c.id+'"'+(sel===c.id?' selected':'')+'>'+esc(c.name)+(c.phone?' · '+esc(c.phone):'')+'</option>'}
@@ -716,7 +729,7 @@ function frH(pg){var f=freeDrivers(pg).map(drvNick);return f.length?namesHtml(f,
 function vacH(pg){return vacNames(pg).map(function(n){return '<span style="'+HG+'">'+esc(n)+'</span>'}).join(' ')}
 function vacRefresh(){var pg=curPage();if(!pg||!$('vacShow'))return;var has=vacNames(pg).length>0,foc=document.activeElement===$('vacInp');
  $('vacShow').innerHTML=vacH(pg);$('vacShow').classList.toggle('hide',!(has&&!foc));$('vacInp').classList.toggle('hide',has&&!foc)}
-function rosterRender(){var pg=curPage();if(!pg||!$('rosChips'))return;dmLabel();subRender();
+function rosterRender(){var pg=curPage();if(!pg||!$('rosChips'))return;ackRender();dmLabel();subRender();
  $('rosChips').innerHTML=drvChips(pg);
  $('rosFree').innerHTML=frH(pg);vacRefresh()}
 function rosterOpen(pg){var open=true;try{open=localStorage.getItem('sidur_ro')!=='0'}catch(e){}
@@ -836,6 +849,53 @@ function sendWithImg(items,msg,phone,done){toast('מכין תמונה…');
   return navigator.share(d).then(function(){done()}).catch(function(e){if(e&&e.name==='AbortError')return;toast('השיתוף נכשל, נסה שוב')})
  }).catch(function(){toast('שגיאה בהכנת התמונה')})}
 
+/* ===== אישורי קבלה ===== */
+var ACK_TXT='✅ לאישור קבלה השב 1 (או 👍)';
+function hhmm(ts){var d=new Date(ts);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function nextDue(base){var d=new Date(base);d.setMinutes(0,0,0);d.setHours(d.getHours()+1);return +d}
+function ackState(it){if(!it||!it.done||!it.sentAt)return null;if(it.ack)return{k:'ok'};var rem=it.rem||0,nd=nextDue(it.remAt||it.sentAt),late=Date.now()>=nd;
+ if(rem>=3)return{k:late?'esc':'wait',rem:rem};return{k:late?'due':'wait',rem:rem}}
+function ackLabel(it,s){if(s.k==='ok')return '✔️ הנהג אישר'+(it.ack>1?' · '+hhmm(it.ack):'');
+ if(s.k==='esc')return '⚠️ לא אישר גם אחרי 3 תזכורות';
+ if(s.k==='due')return '⏰ לא אישר · הגיע זמן תזכורת'+(s.rem?' ('+s.rem+'/3)':'');
+ return '⏳ הנהג לא אישר · נשלח '+hhmm(it.sentAt)+(s.rem?' · תזכורת '+s.rem+'/3':'')}
+function akUpdate(w,it){var el=w.querySelector('.ak');if(!el)return;var s=plain(it.html)?ackState(it):null;if(!s){el.innerHTML='';return}
+ el.innerHTML='<button type="button" class="akb '+s.k+'" data-ack="'+it.id+'">'+esc(ackLabel(it,s))+'</button>'}
+function toggleAck(id){var it=itemOf(id);if(!it)return;it.ack=it.ack?0:Date.now();touch(curPage());rsUpdate(id);updateMeta();ackRender()}
+function drvOf(it){var p=parseDay(plain(it.html),it)||{};return cById(it.drv||p.driver)}
+function ackGroups(pg){var g={},ord=[];pg.items.forEach(function(it){if(!it.done||!it.sentAt)return;var dv=drvOf(it);if(!dv)return;if(!g[dv.id]){g[dv.id]={dv:dv,pend:[],ok:[]};ord.push(dv.id)}(it.ack?g[dv.id].ok:g[dv.id].pend).push(it)});
+ return{g:g,ord:ord}}
+function remMsg(pg,n){var c=dateCore(pg);return 'תזכורת'+(n?' ('+n+'/3)':'')+': נא לאשר קבלת הסידור'+(c?' '+c:'')+'. '+ACK_TXT.replace('✅ ','')}
+function ackRender(){var pg=curPage(),c=$('ackCard');if(!pg||!c)return;var G=ackGroups(pg);if(!G.ord.length){c.classList.add('hide');return}c.classList.remove('hide');
+ var okN=0,pendN=0;G.ord.forEach(function(id){if(G.g[id].pend.length)pendN++;else okN++});
+ $('ackSum').textContent='אישרו '+okN+' · ממתינים '+pendN;
+ var h='';G.ord.forEach(function(id){var x=G.g[id];if(!x.pend.length)return;
+  var worst='wait',rem=0,sa=0;x.pend.forEach(function(it){var s=ackState(it);if(s.k==='esc')worst='esc';else if(s.k==='due'&&worst!=='esc')worst='due';rem=Math.max(rem,it.rem||0);sa=Math.max(sa,it.sentAt)});
+  var st=worst==='esc'?'⚠️ לא אישר גם אחרי 3 תזכורות':worst==='due'?'⏰ הגיע זמן תזכורת'+(rem?' ('+rem+'/3)':''):'⏳ נשלח '+hhmm(sa)+(rem?' · תזכורת '+rem+'/3':'');
+  var url='https://wa.me/'+norm(x.dv.phone)+'?text='+encodeURIComponent(remMsg(pg,Math.min(3,rem+1)));
+  h+='<div class="arow"><div><b>'+esc(drvNick(x.dv))+'</b>'+(x.pend.length>1?' <span class="mu">('+x.pend.length+' סידורים)</span>':'')+'<div class="mu" style="font-size:13px">'+esc(st)+'</div></div><div class="row"><button type="button" class="chipb" data-ackok="'+id+'">✔️ אישר</button><a class="chipb on" target="_blank" rel="noopener" data-ackrem="'+id+'" href="'+esc(url)+'">📨 תזכורת</a></div></div>'});
+ var oks=G.ord.filter(function(id){return !G.g[id].pend.length}).map(function(id){return drvNick(G.g[id].dv)});
+ if(oks.length)h+='<div class="arow" style="justify-content:flex-start"><span>✔️ אישרו: <b>'+esc(oks.join('، '))+'</b></span></div>';
+ $('ackList').innerHTML=h;ackNotifLabel()}
+$('ackCard').addEventListener('click',function(e){var pg=curPage();if(!pg)return;var ok=e.target.closest('[data-ackok]');
+ if(ok){var G=ackGroups(pg),x=G.g[ok.getAttribute('data-ackok')];if(x){x.pend.forEach(function(it){it.ack=Date.now()});touch(pg);rsAll();updateMeta();ackRender();ackTick()}return}
+ var rm=e.target.closest('[data-ackrem]');if(rm){var G2=ackGroups(pg),y=G2.g[rm.getAttribute('data-ackrem')];if(y)setTimeout(function(){y.pend.forEach(function(it){it.rem=Math.min(3,(it.rem||0)+1);it.remAt=Date.now()});touch(pg);rsAll();ackRender();ackTick()},800)}});
+itemsEl_ack();
+function itemsEl_ack(){document.getElementById('items').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.akb');if(b){e.preventDefault();e.stopPropagation();toggleAck(b.getAttribute('data-ack'))}},true)}
+var ackNoted={};
+function ackScan(){var out=[],now=Date.now();S.pages.forEach(function(pg){pg.items.forEach(function(it){if(!it.done||!it.sentAt||now-it.sentAt>48*36e5)return;var s=ackState(it);if(!s||(s.k!=='due'&&s.k!=='esc'))return;var dv=drvOf(it);if(!dv)return;out.push({pg:pg,it:it,dv:dv,k:s.k})})});return out}
+function ackTick(){var ban=$('ackBanner');if(!ban)return;try{if(curPage())$$('#items .it').forEach(function(w){var it=itemOf(w.getAttribute('data-id'));if(it)akUpdate(w,it)})}catch(e){}
+ var L=ackScan();if(!L.length){ban.classList.add('hide');return}
+ var names={};L.forEach(function(x){names[x.dv.id]=drvNick(x.dv)});var nm=Object.keys(names).map(function(k){return names[k]});
+ ban.textContent=(L.some(function(x){return x.k==='esc'})?'⚠️ ':'⏰ ')+nm.length+' '+(nm.length===1?'נהג לא אישר':'נהגים לא אישרו')+' קבלת סידור: '+nm.slice(0,4).join('، ')+(nm.length>4?'…':'')+' (לחץ)';ban.classList.remove('hide');
+ var fresh=L.filter(function(x){var k=x.it.id+':'+(x.it.rem||0)+':'+x.k;if(ackNoted[k])return false;ackNoted[k]=1;return true});
+ if(fresh.length){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(function(r){r.showNotification('נהגים לא אישרו סידור',{body:nm.join('، '),tag:'sidur-ack',renotify:true,lang:'he',dir:'rtl',icon:'icon-192.png'})}).catch(function(){})}}
+$('ackBanner').addEventListener('click',function(){var L=ackScan();if(!L.length)return;if(!curPage()||curPage().id!==L[0].pg.id)openPage(L[0].pg.id);setTimeout(function(){var c=$('ackCard');if(c&&c.scrollIntoView)c.scrollIntoView({behavior:'smooth',block:'center'})},200)});
+function ackNotifLabel(){var b=$('ackNotif');if(!b)return;if(!window.Notification){b.classList.add('hide');return}b.textContent=Notification.permission==='granted'?'🔔 התראות פעילות':'🔔 הפעל התראות'}
+function ackNotifToggle(){if(!window.Notification){toast('הדפדפן לא תומך בהתראות');return}if(Notification.permission==='granted'){toast('התראות כבר פעילות');return}Notification.requestPermission().then(function(){ackNotifLabel()})}
+setTimeout(ackTick,1500);setInterval(ackTick,30000);
+
 /* ===== שליחה לכל הנהגים ===== */
 var bulkMode='one',bulkSent={};
 function openBulk(){if(!curPage())return;bulkSent={};$('bulk').classList.remove('hide');renderBulk()}
@@ -847,7 +907,7 @@ function bulkGroups(){var pg=curPage(),g={},order=[],nod=0;
  return{g:g,order:order,nod:nod}}
 function groupMsg(grp){var pg=curPage(),its=grp.items;
  if(its.length===1)return its[0].r.msg;
- return (dateLine(pg)||('סידור עבודה '+(pg.title||'')))+'\n\n'+its.map(function(x,i){return (i+1)+'.\n'+x.r.body}).join('\n\n')}
+ return (dateLine(pg)||('סידור עבודה '+(pg.title||'')))+'\n\n'+its.map(function(x,i){return (i+1)+'.\n'+x.r.body}).join('\n\n')+'\n\n'+ACK_TXT}
 function renderBulkOrders(){var G=bulkGroups(),n=0;G.order.forEach(function(id){n+=G.g[id].items.length});
  $('bSum').textContent=n?(n+' סידורים ממתינים ל־'+G.order.length+' נהגים'+(G.nod?'. '+G.nod+' בלי נהג מזוהה (לא ייכללו)':'')):('אין סידורים ממתינים עם נהג מזוהה'+(G.nod?'. '+G.nod+' בלי נהג.':''));
  $('bList').innerHTML=G.order.map(function(id){var grp=G.g[id],dv=grp.dv,its=grp.items;

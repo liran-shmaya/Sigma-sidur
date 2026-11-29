@@ -1,4 +1,4 @@
-var V='sidur-v8';
+var V='sidur-v9';
 var SHELL=['./','index.html','manifest.webmanifest','firebase-config.js','icon-192.png','icon-512.png'];
 var CDN=['https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){
@@ -9,3 +9,4 @@ self.addEventListener('fetch',function(e){var r=e.request;if(r.method!=='GET')re
  e.respondWith(caches.open(V).then(function(c){return c.match(r,{ignoreSearch:true}).then(function(hit){
   var net=fetch(r).then(function(res){if(res&&(res.ok||res.type==='opaque'))c.put(r,res.clone());return res}).catch(function(){return hit});
   return hit||net})}))});
+self.addEventListener('notificationclick',function(e){e.notification.close();e.waitUntil(self.clients.matchAll({type:'window'}).then(function(cl){if(cl.length)return cl[0].focus();return self.clients.openWindow('./')}))});
