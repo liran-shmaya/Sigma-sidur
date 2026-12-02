@@ -1,4 +1,4 @@
-var V='sidur-v20';
+var V='sidur-v21';
 var SHELL=['./','index.html','manifest.webmanifest','firebase-config.js','icon-192.png','icon-512.png','logo.jpg','hero.jpg'];
 var CDN=['https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){
